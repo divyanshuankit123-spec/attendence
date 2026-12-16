@@ -1,69 +1,74 @@
-/* Attendance Register — v1.0.0
-   Vanilla JS. Data lives in localStorage under STORE_KEY. */
+/* Class Attendance — v2.0.0
+   Vanilla JS. Records are kept in localStorage on this device. */
 
 (function () {
   'use strict';
 
-  var STORE_KEY = 'attendance-register-v1';
+  var STORE_KEY = 'class-attendance-v1';
+  var THEME_KEY = 'class-attendance-theme';
 
-  /* ---------- storage ---------- */
+  var THEME_COLORS = { light: '#ffffff', dark: '#0c0c0d' };
+
+  function $(id) { return document.getElementById(id); }
+
+  function useIcon(svgEl, id) {
+    var use = svgEl && svgEl.querySelector('use');
+    if (use) use.setAttribute('href', '#' + id);
+  }
+
+  /* ---------- data ---------- */
 
   function uid() {
     return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
-  function seed() {
-    var names = [
-      ['Ananya Rao', '01'],
-      ['Rahul Menon', '02'],
-      ['Priya Nair', '03'],
-      ['Arjun Patel', '04'],
-      ['Sneha Kulkarni', '05']
-    ];
+  function seedData() {
     return {
-      students: names.map(function (n) {
-        return { id: uid(), name: n[0], roll: n[1] };
-      }),
+      students: [
+        { id: uid(), name: 'Ananya Rao', roll: '01' },
+        { id: uid(), name: 'Rahul Menon', roll: '02' },
+        { id: uid(), name: 'Priya Nair', roll: '03' },
+        { id: uid(), name: 'Arjun Patel', roll: '04' },
+        { id: uid(), name: 'Sneha Kulkarni', roll: '05' }
+      ],
       records: {}
     };
   }
 
-  function load() {
-    var raw;
+  function loadData() {
+    var raw = null;
     try {
       raw = localStorage.getItem(STORE_KEY);
     } catch (e) {
-      console.error('localStorage is not available:', e);
-      return seed();
+      console.error('Storage is unavailable:', e);
+      return seedData();
     }
-    if (!raw) return seed();
+    if (!raw) return seedData();
 
     var data;
     try {
       data = JSON.parse(raw);
     } catch (e) {
-      console.error('Saved data was unreadable, starting fresh:', e);
-      return seed();
+      console.error('Saved data could not be read:', e);
+      return seedData();
     }
-    if (!data || !Array.isArray(data.students)) return seed();
+    if (!data || !Array.isArray(data.students)) return seedData();
     if (!data.records || typeof data.records !== 'object') data.records = {};
     return data;
   }
 
-  var data = load();
+  var data = loadData();
 
   function save() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(data));
     } catch (e) {
-      console.error('Could not save to this browser:', e);
-      setFormMsg('Could not save — this browser is blocking storage.', true);
+      console.error('Could not save:', e);
+      setMsg('This browser blocked saving. Records will be lost on reload.', true);
     }
   }
 
   /* ---------- helpers ---------- */
-
-  function $(id) { return document.getElementById(id); }
 
   function todayISO() {
     var d = new Date();
@@ -71,15 +76,21 @@
     return local.toISOString().slice(0, 10);
   }
 
-  function prettyDate(iso) {
-    var parts = iso.split('-');
-    var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  function formatDate(iso) {
+    var p = String(iso).split('-');
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
     if (isNaN(d.getTime())) return iso;
     return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
   }
 
+  function currentDate() {
+    var input = $('date');
+    return (input && input.value) || todayISO();
+  }
+
   function dayRecord(date) {
-    return (data.records[date] = data.records[date] || {});
+    if (!data.records[date]) data.records[date] = {};
+    return data.records[date];
   }
 
   function statusOf(date, id) {
@@ -87,7 +98,7 @@
     return rec ? rec[id] : undefined;
   }
 
-  function countsFor(date) {
+  function counts(date) {
     var present = 0;
     var absent = 0;
     data.students.forEach(function (s) {
@@ -105,132 +116,228 @@
     };
   }
 
-  function setFormMsg(text, isError) {
-    var msg = $('formMsg');
-    msg.textContent = text || '';
-    msg.className = 'form-msg' + (isError ? ' error' : '');
+  function setMsg(text, isError) {
+    var el = $('formMsg');
+    if (!el) return;
+    el.textContent = text || '';
+    el.style.color = isError ? 'var(--ink)' : '';
   }
 
-  function currentDate() {
-    return $('date').value || todayISO();
+  function confirmAction(title, text, okLabel) {
+    var dlg = $('confirmDialog');
+    if (!dlg || typeof dlg.showModal !== 'function') {
+      return Promise.resolve(window.confirm(title + '\n\n' + text));
+    }
+    $('confirmTitle').textContent = title;
+    $('confirmText').textContent = text;
+    $('confirmOk').textContent = okLabel || 'Confirm';
+    dlg.returnValue = '';
+    dlg.showModal();
+    return new Promise(function (resolve) {
+      dlg.addEventListener('close', function onClose() {
+        dlg.removeEventListener('close', onClose);
+        resolve(dlg.returnValue === 'ok');
+      });
+    });
+  }
+
+  /* ---------- theme ---------- */
+
+  function applyTheme(theme) {
+    var dark = theme === 'dark';
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+
+    var toggle = $('themeToggle');
+    toggle.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    toggle.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    toggle.setAttribute('title', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    useIcon($('themeIcon'), dark ? 'i-sun' : 'i-moon');
+
+    var meta = $('themeColor');
+    if (meta) meta.setAttribute('content', dark ? THEME_COLORS.dark : THEME_COLORS.light);
+  }
+
+  function initTheme() {
+    var theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    applyTheme(theme);
+
+    $('themeToggle').addEventListener('click', function () {
+      var next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      try {
+        localStorage.setItem(THEME_KEY, next);
+      } catch (e) {
+        console.error('Theme preference could not be saved:', e);
+      }
+    });
+  }
+
+  /* ---------- mobile menu ---------- */
+
+  function initMenu() {
+    var burger = $('menuToggle');
+    var links = $('navLinks');
+
+    function setOpen(open) {
+      burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      links.classList.toggle('is-open', open);
+      useIcon($('menuIcon'), open ? 'i-close' : 'i-menu');
+    }
+
+    burger.addEventListener('click', function () {
+      setOpen(burger.getAttribute('aria-expanded') !== 'true');
+    });
+
+    links.addEventListener('click', function (e) {
+      if (e.target.closest('a')) setOpen(false);
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && burger.getAttribute('aria-expanded') === 'true') {
+        setOpen(false);
+        burger.focus();
+      }
+    });
+
+    document.addEventListener('click', function (e) {
+      if (burger.getAttribute('aria-expanded') !== 'true') return;
+      if (e.target.closest('.nav')) return;
+      setOpen(false);
+    });
+
+    window.addEventListener('resize', function () {
+      if (window.innerWidth > 720) setOpen(false);
+    });
   }
 
   /* ---------- rendering ---------- */
 
-  function renderStats() {
+  function renderSummary() {
     var date = currentDate();
-    var c = countsFor(date);
+    var c = counts(date);
+
     $('statTotal').textContent = data.students.length;
     $('statPresent').textContent = c.present;
     $('statAbsent').textContent = c.absent;
     $('statPercent').textContent = c.percent === null ? '—' : c.percent + '%';
 
-    var hint = '';
+    $('registerSub').textContent = data.students.length === 0
+      ? 'No students'
+      : data.students.length + (data.students.length === 1 ? ' student' : ' students') +
+        ' · ' + c.marked + ' marked';
+
+    var note = '';
     if (data.students.length === 0) {
-      hint = '';
+      note = 'Add a student to start marking.';
     } else if (c.marked === 0) {
-      hint = 'Nobody marked yet for ' + prettyDate(date) + '.';
+      note = 'Nothing marked yet for ' + formatDate(date) + '.';
     } else if (c.unmarked > 0) {
-      hint = c.unmarked + ' of ' + data.students.length + ' still not marked.';
+      note = c.unmarked + ' of ' + data.students.length + ' not marked yet.';
     } else {
-      hint = 'All ' + data.students.length + ' marked for ' + prettyDate(date) + '.';
+      note = 'All ' + data.students.length + ' marked for ' + formatDate(date) + '.';
     }
-    $('unmarkedHint').textContent = hint;
+    $('dayNote').textContent = note;
+  }
+
+  function markButton(kind, pressed) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mark ' + kind;
+    b.dataset.act = kind;
+    b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+    b.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-' +
+      (kind === 'present' ? 'check' : 'x') + '"></use></svg>' +
+      (kind === 'present' ? 'Present' : 'Absent');
+    return b;
   }
 
   function renderList() {
     var date = currentDate();
-    var q = $('search').value.trim().toLowerCase();
+    var query = $('search').value.trim().toLowerCase();
     var list = $('list');
     list.textContent = '';
 
     var shown = data.students.filter(function (s) {
-      if (!q) return true;
-      return s.name.toLowerCase().indexOf(q) !== -1 || (s.roll || '').toLowerCase().indexOf(q) !== -1;
+      if (!query) return true;
+      return s.name.toLowerCase().indexOf(query) !== -1 ||
+        String(s.roll || '').toLowerCase().indexOf(query) !== -1;
     });
 
     shown.forEach(function (s) {
       var status = statusOf(date, s.id);
 
       var li = document.createElement('li');
-      li.className = 'row';
+      li.className = 'row' + (status === 'absent' ? ' is-absent' : '');
       li.dataset.id = s.id;
 
-      var who = document.createElement('div');
-      who.className = 'who';
-      var name = document.createElement('span');
-      name.className = 'name';
-      name.textContent = s.name;
-      who.appendChild(name);
       if (s.roll) {
         var roll = document.createElement('span');
         roll.className = 'roll';
-        roll.textContent = 'Roll ' + s.roll;
-        who.appendChild(roll);
+        roll.textContent = '#' + s.roll;
+        li.appendChild(roll);
       }
 
-      var chips = document.createElement('div');
-      chips.className = 'chips';
-      chips.appendChild(chip('present', 'Present', status === 'present'));
-      chips.appendChild(chip('absent', 'Absent', status === 'absent'));
+      var name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = s.name;
+      li.appendChild(name);
 
       var del = document.createElement('button');
       del.type = 'button';
-      del.className = 'del';
+      del.className = 'row-del';
       del.dataset.act = 'delete';
       del.setAttribute('aria-label', 'Remove ' + s.name);
       del.title = 'Remove student';
-      del.textContent = '×';
-
-      li.appendChild(who);
-      li.appendChild(chips);
+      del.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>';
       li.appendChild(del);
+
+      var marks = document.createElement('div');
+      marks.className = 'marks';
+      marks.appendChild(markButton('present', status === 'present'));
+      marks.appendChild(markButton('absent', status === 'absent'));
+      li.appendChild(marks);
+
       list.appendChild(li);
     });
 
-    var nothing = data.students.length === 0;
-    $('empty').hidden = !nothing;
-    $('empty').textContent = nothing
-      ? 'No students yet. Add the first one below.'
-      : 'No student matches "' + q + '".';
-    if (!nothing && shown.length === 0) $('empty').hidden = false;
-  }
-
-  function chip(kind, label, pressed) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip ' + (kind === 'present' ? 'p' : 'a');
-    b.dataset.act = kind;
-    b.textContent = label;
-    b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
-    return b;
+    var empty = $('empty');
+    if (data.students.length === 0) {
+      empty.hidden = false;
+      empty.textContent = 'No students in the register yet. Add the first one below.';
+    } else if (shown.length === 0) {
+      empty.hidden = false;
+      empty.textContent = 'No student matches “' + query + '”.';
+    } else {
+      empty.hidden = true;
+      empty.textContent = '';
+    }
   }
 
   function renderHistory() {
     var dates = Object.keys(data.records).filter(function (d) {
-      var rec = data.records[d];
-      return rec && Object.keys(rec).length > 0;
+      return data.records[d] && Object.keys(data.records[d]).length > 0;
     }).sort().reverse();
 
     var body = $('historyBody');
     body.textContent = '';
 
     dates.forEach(function (date) {
-      var c = countsFor(date);
+      var c = counts(date);
       var tr = document.createElement('tr');
-      tr.className = 'dayrow';
+      tr.className = 'day-row';
       tr.dataset.date = date;
 
       var tdDate = document.createElement('td');
-      tdDate.textContent = prettyDate(date);
+      tdDate.textContent = formatDate(date);
 
-      var tdP = document.createElement('td');
-      tdP.className = 'num';
-      tdP.textContent = c.present;
+      var tdPresent = document.createElement('td');
+      tdPresent.className = 'num';
+      tdPresent.textContent = c.present;
 
-      var tdA = document.createElement('td');
-      tdA.className = 'num';
-      tdA.textContent = c.absent;
+      var tdAbsent = document.createElement('td');
+      tdAbsent.className = 'num';
+      tdAbsent.textContent = c.absent;
 
       var tdPct = document.createElement('td');
       var pill = document.createElement('span');
@@ -248,8 +355,8 @@
       tdOpen.appendChild(open);
 
       tr.appendChild(tdDate);
-      tr.appendChild(tdP);
-      tr.appendChild(tdA);
+      tr.appendChild(tdPresent);
+      tr.appendChild(tdAbsent);
       tr.appendChild(tdPct);
       tr.appendChild(tdOpen);
       body.appendChild(tr);
@@ -258,8 +365,8 @@
     $('historyEmpty').hidden = dates.length > 0;
   }
 
-  function renderAll() {
-    renderStats();
+  function render() {
+    renderSummary();
     renderList();
     renderHistory();
   }
@@ -269,69 +376,83 @@
   function setStatus(id, status) {
     var date = currentDate();
     var rec = dayRecord(date);
-    if (rec[id] === status) {
-      delete rec[id];
-    } else {
-      rec[id] = status;
-    }
+    if (rec[id] === status) delete rec[id];
+    else rec[id] = status;
     if (Object.keys(rec).length === 0) delete data.records[date];
     save();
-    renderAll();
+    render();
   }
 
   function removeStudent(id) {
     var student = data.students.find(function (s) { return s.id === id; });
     if (!student) return;
-    if (!window.confirm('Remove ' + student.name + ' from the register? Their past marks are deleted too.')) return;
 
-    data.students = data.students.filter(function (s) { return s.id !== id; });
-    Object.keys(data.records).forEach(function (date) {
-      var rec = data.records[date];
-      if (rec && rec[id]) delete rec[id];
-      if (rec && Object.keys(rec).length === 0) delete data.records[date];
+    confirmAction(
+      'Remove student',
+      student.name + ' will be removed from the register, along with every mark recorded for them.',
+      'Remove'
+    ).then(function (ok) {
+      if (!ok) return;
+      data.students = data.students.filter(function (s) { return s.id !== id; });
+      Object.keys(data.records).forEach(function (date) {
+        var rec = data.records[date];
+        if (!rec) return;
+        delete rec[id];
+        if (Object.keys(rec).length === 0) delete data.records[date];
+      });
+      save();
+      render();
+      setMsg(student.name + ' removed.');
     });
-    save();
-    renderAll();
-    setFormMsg(student.name + ' removed.');
   }
 
   function addStudent(name, roll) {
     name = name.trim().replace(/\s+/g, ' ');
     roll = roll.trim();
-    if (!name) return;
+    if (!name) {
+      setMsg('Enter a name first.', true);
+      return false;
+    }
 
-    var dupe = data.students.some(function (s) {
-      return s.name.toLowerCase() === name.toLowerCase() && (s.roll || '') === roll;
+    var duplicate = data.students.some(function (s) {
+      return s.name.toLowerCase() === name.toLowerCase() && String(s.roll || '') === roll;
     });
-    if (dupe) {
-      setFormMsg(name + ' is already in the register.', true);
-      return;
+    if (duplicate) {
+      setMsg(name + ' is already in the register.', true);
+      return false;
     }
 
     data.students.push({ id: uid(), name: name, roll: roll });
     save();
-    renderAll();
-    setFormMsg(name + ' added.');
+    render();
+    setMsg(name + ' added.');
+    return true;
   }
 
   function markAllPresent() {
     if (data.students.length === 0) {
-      setFormMsg('Add a student first.', true);
+      setMsg('Add a student first.', true);
       return;
     }
     var rec = dayRecord(currentDate());
     data.students.forEach(function (s) { rec[s.id] = 'present'; });
     save();
-    renderAll();
+    render();
   }
 
   function clearDay() {
     var date = currentDate();
-    if (!data.records[date]) return;
-    if (!window.confirm('Clear every mark for ' + prettyDate(date) + '?')) return;
-    delete data.records[date];
-    save();
-    renderAll();
+    if (!data.records[date]) {
+      setMsg('Nothing to clear for ' + formatDate(date) + '.', true);
+      return;
+    }
+    confirmAction('Clear day', 'Every mark for ' + formatDate(date) + ' will be removed.', 'Clear')
+      .then(function (ok) {
+        if (!ok) return;
+        delete data.records[date];
+        save();
+        render();
+      });
   }
 
   function exportCsv() {
@@ -340,45 +461,47 @@
     }).sort();
 
     if (dates.length === 0) {
-      setFormMsg('Nothing to export yet — mark someone first.', true);
+      setMsg('Nothing to export yet.', true);
       return;
     }
 
-    function cell(v) {
-      var s = String(v == null ? '' : v);
+    function cell(value) {
+      var s = String(value == null ? '' : value);
       return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     }
 
-    var lines = ['Date,Name,Roll,Status'];
+    var rows = ['Date,Name,Roll,Status'];
     dates.forEach(function (date) {
       data.students.forEach(function (s) {
         var st = statusOf(date, s.id);
         if (!st) return;
-        lines.push([date, cell(s.name), cell(s.roll), st].join(','));
+        rows.push([date, cell(s.name), cell(s.roll), st].join(','));
       });
     });
 
-    var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    var blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = 'attendance-' + todayISO() + '.csv';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = 'attendance-' + todayISO() + '.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    setFormMsg('CSV downloaded.');
+    setMsg('CSV downloaded.');
   }
 
   /* ---------- wiring ---------- */
 
   function init() {
+    initTheme();
+    initMenu();
+
     var dateInput = $('date');
     dateInput.value = todayISO();
-
     dateInput.addEventListener('change', function () {
       if (!dateInput.value) dateInput.value = todayISO();
-      renderAll();
+      render();
     });
 
     $('search').addEventListener('input', renderList);
@@ -396,10 +519,11 @@
 
     $('addForm').addEventListener('submit', function (e) {
       e.preventDefault();
-      addStudent($('newName').value, $('newRoll').value);
-      $('newName').value = '';
-      $('newRoll').value = '';
-      $('newName').focus();
+      if (addStudent($('newName').value, $('newRoll').value)) {
+        $('newName').value = '';
+        $('newRoll').value = '';
+        $('newName').focus();
+      }
     });
 
     $('markAll').addEventListener('click', markAllPresent);
@@ -407,14 +531,14 @@
     $('exportCsv').addEventListener('click', exportCsv);
 
     $('historyBody').addEventListener('click', function (e) {
-      var row = e.target.closest('tr.dayrow');
+      var row = e.target.closest('tr.day-row');
       if (!row || !row.dataset.date) return;
       dateInput.value = row.dataset.date;
-      renderAll();
+      render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
-    renderAll();
+    render();
   }
 
   if (document.readyState === 'loading') {

@@ -1,55 +1,72 @@
-# Attendance Register
+# Class Attendance
 
-A small, dependency-free attendance register built with plain HTML, CSS and JavaScript. No build step, no framework, no backend.
+A class attendance register built with plain HTML, CSS and JavaScript. No framework, no build step, no backend — open `index.html` and it runs.
 
-## Run it
+## Features
 
-Open `index.html` in any browser. That's it.
+- Pick a date and mark each student **Present** or **Absent**; tapping the same button again clears the mark.
+- Summary strip for the selected day: students, present, absent, attendance percentage.
+- Add and remove students (name required, roll number optional), with a duplicate guard.
+- **All present** marks the whole class in one action; **Clear day** wipes the selected day after a confirmation dialog.
+- **History** lists every day with at least one mark. Click a row to jump back to that day.
+- **Export CSV** downloads every marked record as `attendance-YYYY-MM-DD.csv`.
+- Search filters the register by name or roll number.
+- Light and dark theme, remembered per browser, defaulting to the system preference.
+- Mobile navbar with a collapsible menu, and a page header that stacks on small screens.
+- Print stylesheet, so the register prints cleanly without the interface around it.
 
-Or serve the folder locally:
+## Design
 
-```bash
-python3 -m http.server 8000
-# then open http://localhost:8000
-```
+- Palette is black, white and grey only — no gradients, no accent colours, no background patterns or animations.
+- Typeface is **Lato** (400 / 700 / 900) loaded from Google Fonts.
+- Icons are inline SVG symbols from a single sprite in `index.html`; there are no emoji and no icon-font dependency.
+- Layout is a 1040px content column on a hairline-bordered grid, collapsing to a single column under 720px.
 
-## What it does
-
-- Pick a date and mark each student **Present** or **Absent** (tap the same chip again to clear it).
-- Live summary for the chosen day: total, present, absent and attendance percentage.
-- Add or remove students; each has a name and an optional roll number.
-- **All present** marks everyone in one tap, **Clear day** wipes that day's marks.
-- **History** lists every day you have marked, with counts and percentage. Click a row (or the Open link on desktop) to jump back to that day.
-- **Export CSV** downloads every marked record as `attendance-YYYY-MM-DD.csv`, which opens in Excel or Google Sheets.
-- Search filters the list by name or roll number.
-- Responsive down to small phones, and follows the system dark/light theme.
+Colour tokens live at the top of `style.css` as CSS custom properties, in two blocks: `:root` for light and `[data-theme="dark"]` for dark. Change the palette there and the whole site follows.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Page structure |
-| `style.css` | Styling, responsive layout, dark mode |
-| `script.js` | State, rendering, localStorage, CSV export |
+| `index.html` | Markup, SVG icon sprite, theme bootstrap script |
+| `style.css` | Layout, light and dark themes, responsive and print rules |
+| `script.js` | State, rendering, marking, history, CSV export, theme and menu behaviour |
+| `favicon.svg` | Monochrome icon |
+| `_headers` | Security and cache headers for Cloudflare Pages |
 
 ## Where the data lives
 
-Everything is stored in the browser's `localStorage` under the key `attendance-register-v1`. That means:
+Records are stored in `localStorage` under `class-attendance-v1`; the theme choice is stored under `class-attendance-theme`. Nothing is sent to a server.
 
-- Data stays on the device and browser you used, and survives a refresh or restart.
-- Clearing site data, or opening the site in another browser, starts a fresh register.
-- Nothing is sent to a server, so there is no login and nothing to pay for.
+- Data stays in the browser and device you used, and survives a reload.
+- Clearing site data, or opening the site in another browser, starts an empty register.
+- The register opens with five sample students; remove them with the trash button and add your own.
 
-The register opens with five sample students so the page is not empty on first run. Remove them with the × button and add your own.
+## Deploy to Cloudflare Pages
 
-## Publishing it
+Dashboard:
 
-The site is static, so any static host works. On GitHub Pages:
+1. Push this folder to a Git repository (this one).
+2. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
+3. Pick the repository. Framework preset: **None**. Build command: leave empty. Output directory: `/`.
+4. **Save and Deploy**. The site goes live at `<project>.pages.dev`, and you can attach a custom domain under **Custom domains**.
 
-1. Repository → **Settings** → **Pages**.
-2. Source: **Deploy from a branch**, branch `main`, folder `/ (root)`.
-3. Save, then open `https://<your-username>.github.io/attendence/`.
+Command line, without Git integration:
+
+```bash
+npx wrangler pages deploy . --project-name class-attendance
+```
+
+`_headers` is picked up automatically by Pages and applies:
+
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `X-Frame-Options: SAMEORIGIN`
+- `Permissions-Policy` denying camera, microphone and geolocation
+- one-hour caching with revalidation for `style.css` and `script.js`
+
+When you change the CSS or JS, bump the `?v=` query on the `<link>` and `<script>` tags in `index.html` so returning visitors pick up the new files.
 
 ## Version
 
-v1.0.1
+v2.0.0
