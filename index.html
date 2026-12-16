@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attendance Register</title>
+<meta name="description" content="A simple attendance register — mark students present or absent, see daily stats and history, export to CSV.">
+<link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">✓</span>
+      <div>
+        <h1>Attendance Register</h1>
+        <p class="sub">Mark the day, keep the record</p>
+      </div>
+    </div>
+    <div class="datebox">
+      <label for="date">Date</label>
+      <input type="date" id="date">
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="stats" aria-label="Today's summary">
+    <div class="stat">
+      <span class="stat-label">Total</span>
+      <strong id="statTotal">0</strong>
+    </div>
+    <div class="stat present">
+      <span class="stat-label">Present</span>
+      <strong id="statPresent">0</strong>
+    </div>
+    <div class="stat absent">
+      <span class="stat-label">Absent</span>
+      <strong id="statAbsent">0</strong>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Attendance</span>
+      <strong id="statPercent">—</strong>
+    </div>
+  </section>
+
+  <p class="hint" id="unmarkedHint"></p>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Students</h2>
+      <div class="tools">
+        <input type="search" id="search" placeholder="Search name or roll no" aria-label="Search students">
+        <button type="button" class="btn ghost" id="markAll">All present</button>
+        <button type="button" class="btn ghost" id="clearDay">Clear day</button>
+      </div>
+    </div>
+
+    <ul class="list" id="list"></ul>
+    <p class="empty" id="empty" hidden>No students yet. Add the first one below.</p>
+  </section>
+
+  <section class="card">
+    <h2>Add student</h2>
+    <form id="addForm" class="addform" autocomplete="off">
+      <div class="field">
+        <label for="newName">Name</label>
+        <input type="text" id="newName" required placeholder="e.g. Ananya Rao">
+      </div>
+      <div class="field narrow">
+        <label for="newRoll">Roll no</label>
+        <input type="text" id="newRoll" placeholder="e.g. 01">
+      </div>
+      <button type="submit" class="btn primary">Add</button>
+    </form>
+    <p class="form-msg" id="formMsg" role="status"></p>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>History</h2>
+      <button type="button" class="btn ghost" id="exportCsv">Export CSV</button>
+    </div>
+    <div class="table-scroll">
+      <table id="history">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Present</th>
+            <th scope="col">Absent</th>
+            <th scope="col">Attendance</th>
+            <th scope="col"><span class="sr-only">Open</span></th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="historyEmpty" hidden>No days marked yet. Mark someone present or absent and it will show up here.</p>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Attendance Register v1.0.1</span>
+    <span class="dot">·</span>
+    <span>Saved in this browser only</span>
+  </div>
+</footer>
+
+<script src="script.js?v=2"></script>
+</body>
+</html>
