@@ -17,7 +17,7 @@ A class attendance register built with plain HTML, CSS and JavaScript. No framew
 
 ## Design
 
-- Palette is black, white and grey only — no gradients, no accent colours, no background patterns or animations.
+- Palette is black, white and grey — no gradients, no background patterns or animations. The only colours are the two status colours on the Present and Absent buttons: green `#00a14f` and red `#fc0000` for their border, icon and label. They live in `--present` and `--absent` at the top of `style.css`.
 - Typeface is **Lato** (400 / 700 / 900) loaded from Google Fonts.
 - Icons are inline SVG symbols from a single sprite in `index.html`; there are no emoji and no icon-font dependency.
 - Layout is a 1040px content column on a hairline-bordered grid, collapsing to a single column under 720px.

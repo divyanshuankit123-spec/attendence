@@ -13,6 +13,9 @@
   --line-strong: #c6c6c9;
   --solid: #101011;
   --solid-ink: #ffffff;
+  /* status colours used by the Present and Absent buttons only */
+  --present: #00a14f;
+  --absent: #fc0000;
   --radius: 12px;
   --radius-sm: 8px;
 }
@@ -429,28 +432,23 @@ h2 {
   font: inherit;
   font-size: .8rem;
   font-weight: 700;
-  color: var(--ink-2);
   background: transparent;
-  border: 1px solid var(--line-strong);
+  border: 1px solid currentColor;
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition: background-color .15s ease, color .15s ease, border-color .15s ease;
 }
-.mark:hover { border-color: var(--ink); color: var(--ink); }
 
-.mark.present[aria-pressed="true"] {
-  background: var(--solid);
-  border-color: var(--solid);
-  color: var(--solid-ink);
+.mark.present { color: var(--present); }
+.mark.absent { color: var(--absent); }
+
+.mark:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+
+.mark[aria-pressed="true"] {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  border-width: 2px;
+  padding: 0 calc(.65rem - 1px);
 }
-
-.mark.absent[aria-pressed="true"] {
-  background: var(--bg-soft);
-  border-color: var(--ink);
-  color: var(--ink);
-}
-
-.row.is-absent .mark.absent[aria-pressed="true"] { background: var(--bg); }
 
 .row-del {
   display: grid;
